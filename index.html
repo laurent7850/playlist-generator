@@ -204,6 +204,17 @@
             cursor: pointer;
         }
 
+        .access-input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .access-input:focus,
         .date-input:focus {
             outline: none;
             border-color: #e94560;
@@ -312,6 +323,19 @@
         </div>
 
         <form id="playlistForm">
+            <div class="form-group">
+                <label for="accessCode">Code d'accès</label>
+                <input
+                    type="password"
+                    id="accessCode"
+                    class="access-input"
+                    autocomplete="off"
+                    spellcheck="false"
+                    required
+                >
+                <p class="date-hint">Mémorisé sur cet appareil après le premier envoi.</p>
+            </div>
+
             <div class="form-group date-picker-group">
                 <label for="datePassage">Date de passage antenne</label>
                 <div class="date-input-wrapper">
@@ -390,6 +414,25 @@ Passions : lecture, voyages, cuisine italienne
         const submitBtn = document.getElementById('submitBtn');
         const statusDiv = document.getElementById('status');
         const dateInput = document.getElementById('datePassage');
+        const accessInput = document.getElementById('accessCode');
+
+        // SECURITY: the access code is never written in this file. The presenter types it
+        // once; it is kept in this browser's localStorage and sent as X-Playlist-Token.
+        // The expected value lives only in n8n credentials.
+        const ACCESS_CODE_KEY = 'playlistAccessCode';
+
+        function getAccessCode() {
+            try { return localStorage.getItem(ACCESS_CODE_KEY) || ''; } catch (e) { return ''; }
+        }
+
+        function setAccessCode(code) {
+            try {
+                if (code) localStorage.setItem(ACCESS_CODE_KEY, code);
+                else localStorage.removeItem(ACCESS_CODE_KEY);
+            } catch (e) { /* storage unavailable: the field still works for this session */ }
+        }
+
+        accessInput.value = getAccessCode();
 
         // Parse ISO YYYY-MM-DD en date LOCALE (évite le décalage UTC de new Date("2026-07-04")).
         function parseLocalDate(s) {
@@ -449,6 +492,14 @@ Passions : lecture, voyages, cuisine italienne
 
             const infos = document.getElementById('infos').value.trim();
             const datePassage = dateInput.value;
+            const accessCode = accessInput.value.trim();
+
+            if (!accessCode) {
+                showStatus('Veuillez saisir le code d\'accès', 'error');
+                accessInput.focus();
+                return;
+            }
+            setAccessCode(accessCode);
 
             if (!infos) {
                 showStatus('Veuillez coller les informations de l\'auditeur', 'error');
@@ -485,9 +536,20 @@ Passions : lecture, voyages, cuisine italienne
 
                 const response = await fetch(WEBHOOK_URL, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Playlist-Token': getAccessCode() || accessInput.value.trim()
+                    },
                     body: JSON.stringify(payload)
                 });
+
+                if (response.status === 401 || response.status === 403) {
+                    setAccessCode('');
+                    accessInput.value = '';
+                    showStatus('Code d\'accès refusé. Saisissez le code à jour.', 'error');
+                    accessInput.focus();
+                    return;
+                }
 
                 if (response.status === 409) {
                     const data = await response.json().catch(() => null);
