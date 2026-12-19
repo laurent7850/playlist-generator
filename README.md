@@ -43,6 +43,13 @@ entre les blocs et entre chaque question et sa réponse). Si le format change en
 l'email affiche « - » pour le participant, c'est cette fonction qu'il faut adapter : sans
 elle, les réponses aux questions n'arrivent plus non plus au modèle.
 
+Code d'accès (depuis le 2026-12-19) : la page demande un code, le garde dans le
+`localStorage` du navigateur (clé `playlistAccessCode`) et l'envoie dans l'en-tête
+`X-Playlist-Token` de chaque POST. Aucun code n'est écrit dans ce dépôt. La valeur de
+référence est dans 1Password (« Dev - Claude » › `n8n Playlist-Generator-Webhook token`) et,
+côté serveur, dans un credential n8n Header Auth porté par le nœud `1. Webhook`. Un HTTP
+**401/403** efface le code mémorisé et la page en redemande un.
+
 ## Données
 
 Catalogue et feuille `Blacklist` (exclusion 21 jours) sur Google Sheets, côté n8n. Ils
